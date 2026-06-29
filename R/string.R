@@ -1,3 +1,81 @@
+#' Check if an argument is an ISO 8601 date string
+#'
+#' Validates the `YYYY-MM-DD` format with calendar correctness, including leap year handling.
+#'
+#' @param x (`any`)\cr
+#'   Object to check.
+#' @return `TRUE` if `x` is a valid ISO 8601 date string, `FALSE` otherwise.
+#' @references
+#' <https://en.wikipedia.org/wiki/ISO_8601>
+#' @examples
+#' is_iso_date("2024-01-15")
+#' is_iso_date("2024-02-30")
+#' @export
+is_iso_date <- function(x) {
+  if (!is_string(x) || !grepl("^\\d{4}-\\d{2}-\\d{2}$", x)) {
+    return(FALSE)
+  }
+  parts <- as.integer(strsplit(x, "-", fixed = TRUE)[[1L]])
+  year <- parts[[1L]]
+  month <- parts[[2L]]
+  day <- parts[[3L]]
+  if (month < 1L || month > 12L || day < 1L) {
+    return(FALSE)
+  }
+  days_in_month <- c(31L, 28L, 31L, 30L, 31L, 30L, 31L, 31L, 30L, 31L, 30L, 31L)
+  if (month == 2L && (year %% 4L == 0L && (year %% 100L != 0L || year %% 400L == 0L))) {
+    days_in_month[[2L]] <- 29L
+  }
+  day <= days_in_month[[month]]
+}
+
+#' Check if an argument is an ISO 8601 datetime string
+#'
+#' Validates the `YYYY-MM-DDTHH:MM:SS[.sss]` format with calendar correctness, including leap year
+#' handling. The timezone designator is optional and can be `Z` or an offset like `+05:30`.
+#'
+#' @param x (`any`)\cr
+#'   Object to check.
+#' @return `TRUE` if `x` is a valid ISO 8601 datetime string, `FALSE` otherwise.
+#' @references
+#' <https://en.wikipedia.org/wiki/ISO_8601>
+#' @examples
+#' is_iso_datetime("2024-01-15T12:00:00Z")
+#' is_iso_datetime("2024-01-15T12:00:00+05:30")
+#' is_iso_datetime("2024-01-15T12:00:00")
+#' @export
+is_iso_datetime <- function(x) {
+  regex <- "^(\\d{4}-\\d{2}-\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})?$"
+  if (!is_string(x) || !grepl(regex, x, perl = TRUE)) {
+    return(FALSE)
+  }
+  m <- regmatches(x, regexec(regex, x, perl = TRUE))[[1L]]
+  if (!is_iso_date(m[[2L]])) {
+    return(FALSE)
+  }
+  hour <- as.integer(m[[3L]])
+  min <- as.integer(m[[4L]])
+  sec <- as.integer(m[[5L]])
+  hour <= 23L && min <= 59L && sec <= 59L
+}
+
+#' Check if an argument is a hex color string
+#'
+#' Validates hex color codes in `#RGB`, `#RGBA`, `#RRGGBB`, or `#RRGGBBAA` format.
+#'
+#' @param x (`any`)\cr
+#'   Object to check.
+#' @return `TRUE` if `x` is a valid hex color string, `FALSE` otherwise.
+#' @references
+#' <https://www.w3.org/TR/css-color-4/#hex-notation>
+#' @examples
+#' is_color_hex("#FF5733")
+#' is_color_hex("#fff")
+#' @export
+is_color_hex <- function(x) {
+  is_string(x) && grepl("^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$", x, ignore.case = TRUE)
+}
+
 #' Check if an argument is a email address string
 #'
 #' @param x (`any`)\cr
@@ -21,6 +99,27 @@ is_email <- function(x) {
 #' @export
 is_uuid <- function(x) {
   regex <- "^[0-9a-f]{8}\\b-[0-9a-f]{4}\\b-[0-9a-f]{4}\\b-[0-9a-f]{4}\\b-[0-9a-f]{12}$" # nolint
+  is_string(x) && grepl(regex, x, ignore.case = TRUE, perl = TRUE)
+}
+
+#' Check if an argument is a MIME type string
+#'
+#' Validates the `type/subtype` format where the top-level type must be one of the IANA-registered
+#' types: `application`, `audio`, `font`, `image`, `message`, `model`, `multipart`, `text`, or
+#' `video`.
+#'
+#' @param x (`any`)\cr
+#'   Object to check.
+#' @return `TRUE` if `x` is a valid MIME type string, `FALSE` otherwise.
+#' @references
+#' <https://www.iana.org/assignments/media-types/media-types.xhtml>
+#' @examples
+#' is_mime("application/json")
+#' is_mime("text/plain")
+#' @export
+is_mime <- function(x) {
+  types <- "application|audio|font|image|message|model|multipart|text|video"
+  regex <- paste0("^(", types, ")/[a-zA-Z0-9][a-zA-Z0-9!#$&\\-^_.+]*$")
   is_string(x) && grepl(regex, x, ignore.case = TRUE, perl = TRUE)
 }
 
@@ -86,6 +185,70 @@ is_ipv4 <- function(x) {
   octet <- "(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])"
   regex <- paste0("^", paste(rep(octet, 4L), collapse = "\\."), "$")
   is_string(x) && grepl(regex, x, perl = TRUE)
+}
+
+#' Check if an argument is an IPv6 address string
+#'
+#' Validates full, compressed (`::`) and IPv4-embedded (`::ffff:192.168.1.1`) forms.
+#' Zone IDs (e.g. `%eth0`) are not supported.
+#'
+#' @param x (`any`)\cr
+#'   Object to check.
+#' @return `TRUE` if `x` is a valid IPv6 address string, `FALSE` otherwise.
+#' @examples
+#' is_ipv6("2001:0db8:85a3:0000:0000:8a2e:0370:7334")
+#' is_ipv6("::1")
+#' @export
+is_ipv6 <- function(x) {
+  if (!is_string(x) || !nzchar(x)) {
+    return(FALSE)
+  }
+  if (grepl("[^0-9a-f:.]", x, ignore.case = TRUE)) {
+    return(FALSE)
+  }
+  # at most one "::"; reject ":::" or longer colon runs
+  if (grepl(":::", x, fixed = TRUE) || length(gregexpr("::", x, fixed = TRUE)[[1L]]) > 1L) {
+    return(FALSE)
+  }
+  has_compressed <- grepl("::", x, fixed = TRUE)
+  # reject lone leading/trailing single colons (not part of "::")
+  if (!has_compressed && (startsWith(x, ":") || endsWith(x, ":"))) {
+    return(FALSE)
+  }
+  # split off optional embedded IPv4 tail (e.g. "::ffff:192.168.1.1")
+  target_groups <- 8L
+  if (grepl("\\.", x)) {
+    m <- regmatches(x, regexpr("[^:]+$", x))
+    if (!is_ipv4(m)) {
+      return(FALSE)
+    }
+    x <- substr(x, 1L, nchar(x) - nchar(m))
+    target_groups <- 6L
+    # x now ends in ":"; trim it unless that would destroy a "::"
+    if (!endsWith(x, "::")) {
+      x <- substr(x, 1L, nchar(x) - 1L)
+    }
+  }
+  hextet <- "^[0-9a-f]{1,4}$"
+  if (!has_compressed) {
+    groups <- strsplit(x, ":", fixed = TRUE)[[1L]]
+    length(groups) == target_groups && all(grepl(hextet, groups, ignore.case = TRUE))
+  } else {
+    parts <- strsplit(x, "::", fixed = TRUE)[[1L]]
+    left <- if (length(parts) >= 1L && nzchar(parts[1L])) {
+      strsplit(parts[1L], ":", fixed = TRUE)[[1L]]
+    } else {
+      character()
+    }
+    right <- if (length(parts) == 2L && nzchar(parts[2L])) {
+      strsplit(parts[2L], ":", fixed = TRUE)[[1L]]
+    } else {
+      character()
+    }
+    length(left) + length(right) < target_groups &&
+      all(grepl(hextet, left, ignore.case = TRUE)) &&
+      all(grepl(hextet, right, ignore.case = TRUE))
+  }
 }
 
 #' Check if an argument is a hexadecimal string
@@ -207,8 +370,4 @@ is_nanoid <- function(x) {
 #' @export
 is_cuid2 <- function(x) {
   is_string(x) && grepl("^[a-z][0-9a-z]{23,}$", x)
-}
-
-is_string <- function(x) {
-  is.character(x) && length(x) == 1L && !is.na(x)
 }

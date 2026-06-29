@@ -1,6 +1,6 @@
 Package: checkstring
 Title: Common String Format Validation
-Version: 0.1.0
+Version: 0.2.0
 Authors@R: 
     person("Maximilian", "Mücke", , "muecke.maximilian@gmail.com", role = c("aut", "cre"),
            comment = c(ORCID = "0009-0000-9432-9795"))
@@ -14,13 +14,15 @@ URL: https://m-muecke.github.io/checkstring/,
 BugReports: https://github.com/m-muecke/checkstring/issues
 Depends: R (>= 4.1.0)
 Suggests: curl, testthat (>= 3.0.0)
+Config/roxygen2/markdown: TRUE
+Config/roxygen2/version: 8.0.0
 Config/testthat/edition: 3
 Encoding: UTF-8
 RoxygenNote: 7.3.3
 NeedsCompilation: no
-Packaged: 2026-03-01 12:13:22 UTC; mmuecke
+Packaged: 2026-06-29 09:16:12 UTC; mmuecke
 Author: Maximilian Mücke [aut, cre] (ORCID:
     <https://orcid.org/0009-0000-9432-9795>)
 Maintainer: Maximilian Mücke <muecke.maximilian@gmail.com>
 Repository: CRAN
-Date/Publication: 2026-03-05 19:30:08 UTC
+Date/Publication: 2026-06-29 09:30:02 UTC
