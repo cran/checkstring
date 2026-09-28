@@ -51,6 +51,8 @@ test_that("is_figi works", {
   expect_false(is_figi("ABG000BLNNH6")) # vowel A in prefix
   expect_false(is_figi("BBB000BLNNH6")) # 3rd char must be G
   expect_false(is_figi("BBG000BLANH6")) # vowel A not allowed
+  expect_false(is_figi("BSG000BLNNH9")) # reserved prefix BS
+  expect_false(is_figi("GGG000BLNNH0")) # reserved prefix GG
   expect_false(is_figi(123L))
 })
 
@@ -64,6 +66,7 @@ test_that("is_doi works", {
   expect_false(is_doi("10.12/xyz")) # registrant too short
   expect_false(is_doi("10.1000/")) # empty suffix
   expect_false(is_doi("10.1000")) # no slash
+  expect_false(is_doi("10.1038/nphys1170\n")) # trailing newline
 })
 
 test_that("is_isin works", {
@@ -87,9 +90,12 @@ test_that("is_isbn works", {
   expect_true(is_isbn("9780306406157"))
   expect_true(is_isbn("978-0-306-40615-7"))
   expect_true(is_isbn("978 0 306 40615 7"))
+  expect_true(is_isbn("979-10-323-0082-4"))
 
   expect_false(is_isbn("0306406153")) # bad check digit
   expect_false(is_isbn("9780306406158")) # bad check digit
+  expect_false(is_isbn("0000000000000")) # not a 978/979 prefix
+  expect_false(is_isbn("9790260000438")) # ISMN
   expect_false(is_isbn("030640615")) # too short
   expect_false(is_isbn("12345")) # wrong length
   expect_false(is_isbn(123L))

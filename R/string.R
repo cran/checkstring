@@ -45,18 +45,24 @@ is_iso_date <- function(x) {
 #' is_iso_datetime("2024-01-15T12:00:00")
 #' @export
 is_iso_datetime <- function(x) {
-  regex <- "^(\\d{4}-\\d{2}-\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})?$"
-  if (!is_string(x) || !grepl(regex, x, perl = TRUE)) {
+  regex <- "^(\\d{4}-\\d{2}-\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d+)?(?:Z|[+-](\\d{2}):(\\d{2}))?\\z" # nolint
+  if (!is_string(x)) {
     return(FALSE)
   }
   m <- regmatches(x, regexec(regex, x, perl = TRUE))[[1L]]
-  if (!is_iso_date(m[[2L]])) {
+  if (length(m) == 0L || !is_iso_date(m[[2L]])) {
     return(FALSE)
   }
   hour <- as.integer(m[[3L]])
   min <- as.integer(m[[4L]])
   sec <- as.integer(m[[5L]])
-  hour <= 23L && min <= 59L && sec <= 59L
+  if (hour > 23L || min > 59L || sec > 59L) {
+    return(FALSE)
+  }
+  if (!nzchar(m[[6L]])) {
+    return(TRUE)
+  }
+  as.integer(m[[6L]]) <= 23L && as.integer(m[[7L]]) <= 59L
 }
 
 #' Check if an argument is a hex color string
@@ -76,7 +82,7 @@ is_color_hex <- function(x) {
   is_string(x) && grepl("^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$", x, ignore.case = TRUE)
 }
 
-#' Check if an argument is a email address string
+#' Check if an argument is an email address string
 #'
 #' @param x (`any`)\cr
 #'   Object to check.
@@ -85,11 +91,11 @@ is_color_hex <- function(x) {
 #' is_email("user@example.com")
 #' @export
 is_email <- function(x) {
-  regex <- "^(?!\\.)(?!.*\\.\\.)([A-Z0-9_'+\\-\\.]*[A-Z0-9_+\\-])@([A-Z0-9][A-Z0-9\\-]*\\.)+[A-Z]{2,}$" # nolint
+  regex <- "^(?!\\.)(?!.*\\.\\.)([A-Z0-9_'+\\-.]*[A-Z0-9_+\\-])@([A-Z0-9](?:[A-Z0-9\\-]*[A-Z0-9])?\\.)+[A-Z]{2,}\\z" # nolint
   is_string(x) && grepl(regex, x, ignore.case = TRUE, perl = TRUE)
 }
 
-#' Check if an argument is an UUID string
+#' Check if an argument is a UUID string
 #'
 #' @param x (`any`)\cr
 #'   Object to check.
@@ -98,7 +104,7 @@ is_email <- function(x) {
 #' is_uuid("550e8400-e29b-41d4-a716-446655440000")
 #' @export
 is_uuid <- function(x) {
-  regex <- "^[0-9a-f]{8}\\b-[0-9a-f]{4}\\b-[0-9a-f]{4}\\b-[0-9a-f]{4}\\b-[0-9a-f]{12}$" # nolint
+  regex <- "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\z"
   is_string(x) && grepl(regex, x, ignore.case = TRUE, perl = TRUE)
 }
 
@@ -119,7 +125,7 @@ is_uuid <- function(x) {
 #' @export
 is_mime <- function(x) {
   types <- "application|audio|font|image|message|model|multipart|text|video"
-  regex <- paste0("^(", types, ")/[a-zA-Z0-9][a-zA-Z0-9!#$&\\-^_.+]*$")
+  regex <- paste0("^(", types, ")/[a-z0-9][a-z0-9!#$&\\-^_.+]*\\z")
   is_string(x) && grepl(regex, x, ignore.case = TRUE, perl = TRUE)
 }
 
@@ -127,29 +133,29 @@ is_mime <- function(x) {
 #'
 #' @param x (`any`)\cr
 #'   Object to check.
-#' @return `TRUE` if `x` is a valid base64 string, `FALSE` otherwise.
+#' @return `TRUE` if `x` is a valid non-empty base64 string, `FALSE` otherwise.
 #' @examples
 #' is_base64("SGVsbG8gV29ybGQ=")
 #' @export
 is_base64 <- function(x) {
-  regex <- "^([0-9a-zA-Z+/]{4})*((([0-9a-zA-Z+/]{2}==)|([0-9a-zA-Z+/]{3}=))?)$"
-  is_string(x) && grepl(regex, x, perl = TRUE)
+  regex <- "^([0-9a-zA-Z+/]{4})*([0-9a-zA-Z+/]{2}==|[0-9a-zA-Z+/]{3}=)?\\z"
+  is_string(x) && nzchar(x) && grepl(regex, x, perl = TRUE)
 }
 
-#' Check if an argument is base64url string
+#' Check if an argument is a base64url string
 #'
 #' @param x (`any`)\cr
 #'   Object to check.
-#' @return `TRUE` if `x` is a valid base64url string, `FALSE` otherwise.
+#' @return `TRUE` if `x` is a valid non-empty base64url string, `FALSE` otherwise.
 #' @examples
 #' is_base64url("SGVsbG8gV29ybGQ")
 #' @export
 is_base64url <- function(x) {
-  regex <- "^([0-9a-zA-Z\\-_]{4})*((([0-9a-zA-Z\\-_]{2}(==)?)|([0-9a-zA-Z\\-_]{3}(=)?))?)$" # nolint
-  is_string(x) && grepl(regex, x, perl = TRUE)
+  regex <- "^([0-9a-zA-Z_-]{4})*([0-9a-zA-Z_-]{2}(==)?|[0-9a-zA-Z_-]{3}=?)?\\z"
+  is_string(x) && nzchar(x) && grepl(regex, x, perl = TRUE)
 }
 
-#' Check if an argument is url string
+#' Check if an argument is a URL string
 #'
 #' @param x (`any`)\cr
 #'   Object to check.
@@ -169,7 +175,7 @@ is_url <- function(x) {
       curl::curl_parse_url(x, decode = FALSE)
       TRUE
     },
-    error = function(e) FALSE
+    error = \(e) FALSE
   )
 }
 
@@ -183,7 +189,7 @@ is_url <- function(x) {
 #' @export
 is_ipv4 <- function(x) {
   octet <- "(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])"
-  regex <- paste0("^", paste(rep(octet, 4L), collapse = "\\."), "$")
+  regex <- paste0("^", paste(rep(octet, 4L), collapse = "\\."), "\\z")
   is_string(x) && grepl(regex, x, perl = TRUE)
 }
 
@@ -212,7 +218,7 @@ is_ipv6 <- function(x) {
   }
   has_compressed <- grepl("::", x, fixed = TRUE)
   # reject lone leading/trailing single colons (not part of "::")
-  if (!has_compressed && (startsWith(x, ":") || endsWith(x, ":"))) {
+  if ((startsWith(x, ":") && !startsWith(x, "::")) || (endsWith(x, ":") && !endsWith(x, "::"))) {
     return(FALSE)
   }
   # split off optional embedded IPv4 tail (e.g. "::ffff:192.168.1.1")
@@ -302,7 +308,7 @@ is_sha256 <- function(x) {
 #' is_semver("1.0.0")
 #' @export
 is_semver <- function(x) {
-  regex <- "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$" # nolint
+  regex <- "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?\\z" # nolint
   is_string(x) && grepl(regex, x, perl = TRUE)
 }
 
@@ -345,7 +351,7 @@ is_mac <- function(x) {
 #' is_ulid("01ARZ3NDEKTSV4RRFFQ69G5FAV")
 #' @export
 is_ulid <- function(x) {
-  is_string(x) && grepl("^[0-9A-HJKMNP-TV-Z]{26}$", x)
+  is_string(x) && grepl("^[0-7][0-9A-HJKMNP-TV-Z]{25}$", x)
 }
 
 #' Check if an argument is a Nano ID string
@@ -362,12 +368,16 @@ is_nanoid <- function(x) {
 
 #' Check if an argument is a CUID2 string
 #'
+#' Validates CUID2 strings of 24 (the default length) to 32 (the maximum length) characters.
+#'
 #' @param x (`any`)\cr
 #'   Object to check.
 #' @return `TRUE` if `x` is a valid CUID2 string, `FALSE` otherwise.
+#' @references
+#' <https://github.com/paralleldrive/cuid2>
 #' @examples
 #' is_cuid2("ckopqwooh000001la8mbi2im9")
 #' @export
 is_cuid2 <- function(x) {
-  is_string(x) && grepl("^[a-z][0-9a-z]{23,}$", x)
+  is_string(x) && grepl("^[a-z][0-9a-z]{23,31}$", x)
 }

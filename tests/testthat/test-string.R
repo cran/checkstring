@@ -34,7 +34,10 @@ test_that("is_iso_datetime works", {
   expect_false(is_iso_datetime("2024-01-15 12:00:00Z")) # space instead of T
   expect_false(is_iso_datetime("2024-01-15T12:00:00+5:30")) # unpadded offset hour
   expect_false(is_iso_datetime("2024-01-15T12:00:00+05")) # missing offset minutes
+  expect_false(is_iso_datetime("2024-01-15T12:00:00+24:00")) # offset hour 24
+  expect_false(is_iso_datetime("2024-01-15T12:00:00-05:60")) # offset minute 60
   expect_false(is_iso_datetime(1L))
+  expect_false(is_iso_datetime("2024-01-15T12:00:00Z\n")) # trailing newline
 })
 
 test_that("is_color_hex works", {
@@ -62,9 +65,12 @@ test_that("is_email works", {
   expect_false(is_email("user..name@example.com")) # consecutive dots
   expect_false(is_email("user.@example.com")) # ends local part with dot
   expect_false(is_email("user@.com")) # domain starts with dot
+  expect_false(is_email("user@-domain.com")) # label starts with hyphen
+  expect_false(is_email("user@domain-.com")) # label ends with hyphen
   expect_false(is_email("user@com")) # no dot in domain
   expect_false(is_email("user@domain..com")) # consecutive dots in domain
   expect_false(is_email("user@domain.c")) # TLD too short
+  expect_false(is_email("user@example.com\n")) # trailing newline
 })
 
 test_that("is_mime works", {
@@ -83,6 +89,7 @@ test_that("is_mime works", {
   expect_false(is_mime("text/plain; charset=utf-8")) # parameters not allowed
   expect_true(is_mime("TEXT/plain")) # case-insensitive per RFC 2045
   expect_false(is_mime(1L))
+  expect_false(is_mime("text/plain\n")) # trailing newline
 })
 
 test_that("is_uuid works", {
@@ -93,6 +100,7 @@ test_that("is_uuid works", {
   expect_false(is_uuid("123e4567-e89b-12d3-a456-42661417400")) # too short
   expect_false(is_uuid("123e4567-e89b-12d3-a456-4266141740000")) # too long
   expect_false(is_uuid("g23e4567-e89b-12d3-a456-426614174000")) # invalid hex char
+  expect_false(is_uuid("550e8400-e29b-41d4-a716-446655440000\n")) # trailing newline
 })
 
 test_that("is_base64 works", {
@@ -104,6 +112,8 @@ test_that("is_base64 works", {
   expect_false(is_base64("TWE")) # not padded
   expect_false(is_base64("TWE===")) # overpadded
   expect_false(is_base64("TWE*")) # invalid char
+  expect_false(is_base64(""))
+  expect_false(is_base64("TWFu\n")) # trailing newline
 })
 
 test_that("is_base64url works", {
@@ -114,6 +124,8 @@ test_that("is_base64url works", {
 
   expect_false(is_base64url("TWE===")) # overpadded
   expect_false(is_base64url("TWE*")) # invalid char
+  expect_false(is_base64url(""))
+  expect_false(is_base64url("TWFu\n")) # trailing newline
 })
 
 test_that("is_ipv4 works", {
@@ -128,6 +140,7 @@ test_that("is_ipv4 works", {
   expect_false(is_ipv4("192.168.01.1")) # leading zero
   expect_false(is_ipv4("abc.def.ghi.jkl")) # non-numeric
   expect_false(is_ipv4(1L))
+  expect_false(is_ipv4("192.168.1.1\n")) # trailing newline
 })
 
 test_that("is_ipv6 works", {
@@ -157,6 +170,9 @@ test_that("is_ipv6 works", {
   expect_false(is_ipv6("192.168.1.1"))
   expect_false(is_ipv6("1:2:3:4:5:6:7:8:"))
   expect_false(is_ipv6(":1:2:3:4:5:6:7:8"))
+  expect_false(is_ipv6("1::2:"))
+  expect_false(is_ipv6("::1:"))
+  expect_false(is_ipv6(":1::2"))
   expect_false(is_ipv6("a:b:c:d:e:f:0:1::"))
   expect_false(is_ipv6(":::"))
   expect_false(is_ipv6("1:::2"))
@@ -210,6 +226,7 @@ test_that("is_semver works", {
   expect_false(is_semver("1.0.0-")) # trailing hyphen
   expect_false(is_semver("1.0.0+")) # trailing plus
   expect_false(is_semver("v1.0.0")) # v prefix
+  expect_false(is_semver("1.0.0\n")) # trailing newline
 })
 
 test_that("is_hostname works", {
@@ -224,7 +241,7 @@ test_that("is_hostname works", {
   expect_false(is_hostname("exam ple.com")) # space
   expect_false(is_hostname(".example.com")) # leading dot
   expect_false(is_hostname("")) # empty
-  expect_false(is_hostname(paste(rep("a", 254), collapse = ""))) # too long
+  expect_false(is_hostname(strrep("a", 254L))) # too long
 })
 
 test_that("is_mac works", {
@@ -242,11 +259,13 @@ test_that("is_mac works", {
 test_that("is_ulid works", {
   expect_true(is_ulid("01ARZ3NDEKTSV4RRFFQ69G5FAV"))
   expect_true(is_ulid("01H5V6E3MXHP0GGQB7K8CPWM1A"))
+  expect_true(is_ulid("7ZZZZZZZZZZZZZZZZZZZZZZZZZ")) # max value
 
   expect_false(is_ulid("01ARZ3NDEKTSV4RRFFQ69G5FA")) # too short
   expect_false(is_ulid("01ARZ3NDEKTSV4RRFFQ69G5FAVX")) # too long
   expect_false(is_ulid("01ARZ3NDEKTSV4RRFFQ69G5FAi")) # lowercase
   expect_false(is_ulid("01ARZ3NDEKTSV4RRFFQ69G5FAO")) # invalid char O
+  expect_false(is_ulid("8ZZZZZZZZZZZZZZZZZZZZZZZZZ")) # timestamp overflow
 })
 
 test_that("is_nanoid works", {
@@ -261,8 +280,10 @@ test_that("is_nanoid works", {
 test_that("is_cuid2 works", {
   expect_true(is_cuid2("ckopqwooh000001la8mbi2im9"))
   expect_true(is_cuid2("abcdefghijklmnopqrstuvwx"))
+  expect_true(is_cuid2(strrep("a", 32L)))
 
   expect_false(is_cuid2("Akopqwooh000001la8mbi2im9")) # starts uppercase
   expect_false(is_cuid2("1kopqwooh000001la8mbi2im9")) # starts with digit
   expect_false(is_cuid2("abc")) # too short
+  expect_false(is_cuid2(strrep("a", 33L))) # too long
 })

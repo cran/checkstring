@@ -56,14 +56,15 @@ is_cusip <- function(x) {
   pos <- seq.int(2L, 8L, by = 2L)
   vals[pos] <- vals[pos] * 2L
   total <- sum(vals %/% 10L + vals %% 10L)
-  check <- (10L - total %% 10L) %% 10L
+  check <- -total %% 10L
   codes[9L] - 48L == check
 }
 
 #' Check if an argument is a valid FIGI string
 #'
 #' Validates FIGI (Financial Instrument Global Identifier) format including Luhn check digit
-#' verification.
+#' verification. The prefixes `BS`, `BM`, `GG`, `GB`, `GH`, `KY`, and `VG` are reserved to avoid
+#' collisions with ISINs and are rejected.
 #'
 #' @param x (`any`)\cr
 #'   Object to check.
@@ -71,6 +72,7 @@ is_cusip <- function(x) {
 #' @references
 #' <https://en.wikipedia.org/wiki/Financial_Instrument_Global_Identifier>
 #' <https://www.openfigi.com/about/overview>
+#' <https://www.omg.org/spec/FIGI/>
 #' @examples
 #' is_figi("BBG000BLNNH6")
 #' @export
@@ -78,12 +80,15 @@ is_figi <- function(x) {
   if (!is_string(x) || !grepl("^[B-DF-HJ-NP-TV-Z]{2}G[B-DF-HJ-NP-TV-Z0-9]{8}[0-9]$", x)) {
     return(FALSE)
   }
+  if (any(startsWith(x, c("BS", "BM", "GG", "GB", "GH", "KY", "VG")))) {
+    return(FALSE)
+  }
   codes <- utf8ToInt(x)
   vals <- char_to_val(codes[1:11])
   pos <- seq.int(2L, 10L, by = 2L)
   vals[pos] <- vals[pos] * 2L
   total <- sum(vals %/% 10L + vals %% 10L)
-  check <- (10L - total %% 10L) %% 10L
+  check <- -total %% 10L
   codes[12L] - 48L == check
 }
 
@@ -98,7 +103,7 @@ is_figi <- function(x) {
 #' is_doi("10.1038/nphys1170")
 #' @export
 is_doi <- function(x) {
-  regex <- "^10\\.\\d{4,9}/[-._;()/:A-Z0-9]+$"
+  regex <- "^10\\.\\d{4,9}/[-._;()/:A-Z0-9]+\\z"
   is_string(x) && grepl(regex, x, ignore.case = TRUE, perl = TRUE)
 }
 
@@ -119,25 +124,11 @@ is_isin <- function(x) {
   if (!is_string(x) || !grepl("^[A-Z]{2}[A-Z0-9]{9}[0-9]$", x)) {
     return(FALSE)
   }
-  codes <- utf8ToInt(x)
-  vals <- char_to_val(codes)
-  digits <- integer(24L)
-  k <- 0L
-  for (v in vals) {
-    if (v >= 10L) {
-      k <- k + 1L
-      digits[k] <- v %/% 10L
-      k <- k + 1L
-      digits[k] <- v %% 10L
-    } else {
-      k <- k + 1L
-      digits[k] <- v
-    }
-  }
-  digits <- digits[seq_len(k)]
-  pos <- seq.int(k - 1L, 1L, by = -2L)
+  vals <- char_to_val(utf8ToInt(x))
+  digits <- utf8ToInt(paste(vals, collapse = "")) - 48L
+  pos <- seq.int(length(digits) - 1L, 1L, by = -2L)
   digits[pos] <- digits[pos] * 2L
-  digits[pos] <- ifelse(digits[pos] > 9L, digits[pos] - 9L, digits[pos])
+  digits[pos] <- digits[pos] - 9L * (digits[pos] > 9L)
   sum(digits) %% 10L == 0L
 }
 
@@ -163,7 +154,7 @@ is_isbn <- function(x) {
     codes <- utf8ToInt(digits)
     d <- parse_check_digits(codes)
     sum(d * 10:1) %% 11L == 0L
-  } else if (grepl("^\\d{13}$", digits)) {
+  } else if (grepl("^97(8\\d|9[1-9])\\d{9}$", digits)) {
     d <- utf8ToInt(digits) - 48L
     sum(d * rep_len(c(1L, 3L), 13L)) %% 10L == 0L
   } else {
@@ -260,7 +251,7 @@ is_sedol <- function(x) {
   vals <- char_to_val(codes[1:6])
   wt <- c(1L, 3L, 1L, 7L, 3L, 9L)
   total <- sum(vals * wt)
-  check <- (10L - total %% 10L) %% 10L
+  check <- -total %% 10L
   codes[7L] - 48L == check
 }
 
@@ -273,7 +264,7 @@ parse_check_digits <- function(x) {
 }
 
 mod97 <- function(codes) {
-  vals <- ifelse(codes >= 65L, codes - 55L, codes - 48L)
+  vals <- char_to_val(codes)
   rem <- 0L
   for (v in vals) {
     if (v >= 10L) {
